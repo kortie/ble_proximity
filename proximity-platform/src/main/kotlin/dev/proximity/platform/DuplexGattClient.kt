@@ -92,8 +92,13 @@ internal class DuplexGattClient(private val context: Context, private val device
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) {
             when {
-                status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED ->
+                status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED -> {
+                    // 연결 간격을 짧게(HIGH) 해 달라고 한다: 기본(균형) 간격에서는 일부 기기가 절전으로 링크를 놓쳐
+                    // 세션이 자주 끊겼다. 연결 변수 갱신은 GATT 작업 대기열을 쓰지 않으므로 MTU 요청과 겹쳐도 된다.
+                    // 실패해도 연결은 그대로 쓴다(기본 간격).
+                    runCatching { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH) }
                     if (runCatching { g.requestMtu(REQUESTED_MTU) }.getOrDefault(false) != true) g.discoverServices()
+                }
                 newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS -> close()
             }
         }
